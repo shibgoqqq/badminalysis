@@ -1,69 +1,132 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
-  );
+import { useMemo, useState } from "react";
+import { LabelingNav } from "@/component/LabelingNav";
+import { uid, useLabelingDb } from "@/store/Store";
+import {
+  MATCH_CATEGORIES,
+  SIDES,
+  type Match,
+  type MatchCategory,
+  type Player,
+  type Side,
+} from "@/types/Types";
+import { ui } from "@/style/Ui";
+
+const ROUND_SUGGESTIONS = [
+  "Group Stage",
+  "Round of 32",
+  "Round of 16",
+  "Quarter-final",
+  "Semi-final",
+  "Final",
+];
+
+export default function MatchLabelingPage() {
+  const { db, ready, update, exportJson, importJson } = useLabelingDb();
+
+  // ---- Player form
+  const [pName, setPName] = useState("");
+  const [pCountry, setPCountry] = useState("");
+
+  // ---- Match form
+  const [mTitle, setMTitle] = useState("");
+  const [mTournament, setMTournament] = useState("");
+  const [mRound, setMRound] = useState("");
+  const [mCategory, setMCategory] = useState<MatchCategory>("MS");
+
+  // ---- Match player form
+  const [selectedMatchId, setSelectedMatchId] = useState<string>("");
+  const [mpPlayerId, setMpPlayerId] = useState("");
+  const [mpSide, setMpSide] = useState<Side>("A");
+  const [error, setError] = useState("");
+
+  const playerById = useMemo(() => new Map(db.players.map((p) => [p.id, p])), [db.players]);
+  const selectedMatch = db.matches.find((m) => m.id === selectedMatchId);
+  const matchPlayers = db.matchPlayers.filter((mp) => mp.match_id === selectedMatchId);
+  const maxPerSide = selectedMatch && ["MD", "WD", "XD"].includes(selectedMatch.category) ? 2 : 1;
+
+  /* ---------- Player ---------- */
+  const addPlayer = () => {
+    const name = pName.trim();
+    if (!name) return;
+    const player: Player = { id: uid(), name, country: pCountry.trim().toUpperCase() };
+    update((d) => ({ ...d, players: [...d.players, player] }));
+    setPName("");
+    setPCountry("");
+  };
+
+  const deletePlayer = (id: string) => {
+    if (!confirm("Delete this player and every shot/match link that uses them?")) return;
+    update((d) => ({
+      ...d,
+      players: d.players.filter((p) => p.id !== id),
+      matchPlayers: d.matchPlayers.filter((mp) => mp.player_id !== id),
+      shots: d.shots.filter((sh) => sh.player_id !== id),
+    }));
+  };
+
+  /* ---------- Match ---------- */
+  const addMatch = () => {
+    const title = mTitle.trim();
+    if (!title) return;
+    const match: Match = {
+      id: uid(),
+      title,
+      tournament: mTournament.trim(),
+      round: mRound.trim(),
+      category: mCategory,
+    };
+    update((d) => ({ ...d, matches: [...d.matches, match] }));
+    setSelectedMatchId(match.id);
+    setMTitle("");
+  };
+
+  const deleteMatch = (id: string) => {
+    if (!confirm("Delete this match with all its games, rallies and shots?")) return;
+    update((d) => {
+      const gameIds = new Set(d.games.filter((g) => g.match_id === id).map((g) => g.id));
+      const rallyIds = new Set(d.rallies.filter((r) => gameIds.has(r.game_id)).map((r) => r.id));
+      return {
+        ...d,
+        matches: d.matches.filter((m) => m.id !== id),
+        matchPlayers: d.matchPlayers.filter((mp) => mp.match_id !== id),
+        games: d.games.filter((g) => g.match_id !== id),
+        rallies: d.rallies.filter((r) => !gameIds.has(r.game_id)),
+        shots: d.shots.filter((sh) => !rallyIds.has(sh.rally_id)),
+      };
+    });
+    if (selectedMatchId === id) setSelectedMatchId("");
+  };
+
+  /* ---------- Match player ---------- */
+  const addMatchPlayer = () => {
+    setError("");
+    if (!selectedMatchId || !mpPlayerId) return;
+    if (matchPlayers.some((mp) => mp.player_id === mpPlayerId)) {
+      setError("This player is already in the match.");
+      return;
+    }
+    if (matchPlayers.filter((mp) => mp.side === mpSide).length >= maxPerSide) {
+      setError(
+        `Side ${mpSide} is full (${maxPerSide} player${maxPerSide > 1 ? "s" : ""} for ${selectedMatch?.category}).`,
+      );
+      return;
+    }
+    update((d) => ({
+      ...d,
+      matchPlayers: [
+        ...d.matchPlayers,
+        { id: uid(), match_id: selectedMatchId, player_id: mpPlayerId, side: mpSide },
+      ],
+    }));
+    setMpPlayerId("");
+  };
+
+  const removeMatchPlayer = (id: string) =>
+    update((d) => ({ ...d, matchPlayers: d.matchPlayers.filter((mp) => mp.id !== id) }));
+
+  if (!ready) return <div className={ui.page} />;
+
+  return <div className={ui.page}>dashboard</div>;
 }
