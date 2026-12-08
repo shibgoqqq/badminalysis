@@ -5,17 +5,16 @@ import { CourtZonePicker } from "@/component/CourtZonePicker";
 import { LabelingNav } from "@/component/LabelingNav";
 import { uid, useLabelingDb } from "@/store/Store";
 import {
-  DIRECTIONS,
   SHOT_RESULTS,
   SHOT_TYPES,
   STROKE_SIDES,
-  type Direction,
   type ShotResult,
   type ShotType,
   type StrokeSide,
   type TargetZone,
 } from "@/types/Types";
 import { chipClass, ui } from "@/style/Ui";
+import MainContainer from "@/component/Container";
 
 const pretty = (v: string) => v.replace(/_/g, " ");
 
@@ -62,7 +61,6 @@ export default function ShotLabelingPage() {
   const [playerId, setPlayerId] = useState("");
   const [shotType, setShotType] = useState<ShotType | null>(null);
   const [strokeSide, setStrokeSide] = useState<StrokeSide | null>(null);
-  const [direction, setDirection] = useState<Direction | null>(null);
   const [zone, setZone] = useState<TargetZone | null>(null);
   const [result, setResult] = useState<ShotResult>("returned");
 
@@ -79,7 +77,8 @@ export default function ShotLabelingPage() {
     .sort((a, b) => a.shot_number - b.shot_number);
   const rally = db.rallies.find((r) => r.id === rallyId);
   const lastShot = shots[shots.length - 1];
-  const rallyEnded = !!lastShot && lastShot.shot_result !== "returned";
+  const rallyEnded =
+    !!lastShot && lastShot.shot_result !== "returned" && lastShot.shot_result !== "forced_error";
 
   // reset downstream selections when parent changes
   useEffect(() => {
@@ -112,7 +111,9 @@ export default function ShotLabelingPage() {
         .filter((x) => x.rally_id === r.id)
         .sort((x, y) => x.shot_number - y.shot_number);
       const last = rs[rs.length - 1];
-      if (!last || last.shot_result === "returned") continue;
+      if (!last || last.shot_result === "returned" || last.shot_result === "forced_error") {
+        continue;
+      }
       const shooter = sideOf(last.player_id);
       if (!shooter) continue;
       const shooterWins = last.shot_result === "winner";
@@ -143,15 +144,13 @@ export default function ShotLabelingPage() {
     setRallyId(r.id);
     setShotType(null);
     setStrokeSide(null);
-    setDirection(null);
     setZone(null);
     setResult("returned");
     // first shot of a rally is a serve
     setShotType("serve");
   };
 
-  const formComplete =
-    rallyId && playerId && shotType && strokeSide && direction && zone && !rallyEnded;
+  const formComplete = rallyId && playerId && shotType && strokeSide && zone && !rallyEnded;
 
   const saveShot = () => {
     if (!formComplete) return;
@@ -166,7 +165,6 @@ export default function ShotLabelingPage() {
           shot_number: shots.length + 1,
           shot_type: shotType!,
           stroke_side: strokeSide!,
-          direction: direction!,
           target_zone: zone!,
           shot_result: result,
         },
@@ -201,9 +199,9 @@ export default function ShotLabelingPage() {
   if (!ready) return <div className={ui.page} />;
 
   return (
-    <div className={ui.page}>
+    <MainContainer>
       <LabelingNav onExport={exportJson} onImport={importJson} />
-      <main className={ui.main}>
+      <div className="mt-5 grid gap-5">
         {/* ---------- context picker: match > game > rally ---------- */}
         <section className={ui.panel}>
           <div className="grid gap-5 md:grid-cols-3">
@@ -318,12 +316,6 @@ export default function ShotLabelingPage() {
                     value={strokeSide}
                     onChange={setStrokeSide}
                   />
-                  <Chips
-                    label="Direction"
-                    options={DIRECTIONS}
-                    value={direction}
-                    onChange={setDirection}
-                  />
                   <div className={ui.label}>
                     <span>Target zone (opponent half)</span>
                     <CourtZonePicker value={zone} onChange={setZone} />
@@ -369,7 +361,6 @@ export default function ShotLabelingPage() {
                           <td>{playerById.get(x.player_id)?.name}</td>
                           <td>{pretty(x.shot_type)}</td>
                           <td>{pretty(x.stroke_side)}</td>
-                          <td>{x.direction}</td>
                           <td>{pretty(x.target_zone)}</td>
                           <td>{pretty(x.shot_result)}</td>
                           <td>
@@ -393,7 +384,7 @@ export default function ShotLabelingPage() {
         ) : (
           <p className={ui.empty}>Choose a match, add a game, then start a rally to label shots.</p>
         )}
-      </main>
-    </div>
+      </div>
+    </MainContainer>
   );
 }

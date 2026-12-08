@@ -91,7 +91,7 @@ export interface Shot {
   shot_number: number;
   shot_type: ShotType;
   stroke_side: StrokeSide;
-  direction: Direction;
+  // direction: Direction;
   target_zone: TargetZone;
   shot_result: ShotResult;
 }

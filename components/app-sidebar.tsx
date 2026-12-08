@@ -12,7 +12,6 @@ import {
   SidebarMenuSub,
 } from "@/components/ui/sidebar";
 import { Button } from "./ui/button";
-import { Building2, ChevronRight, LogOut } from "lucide-react";
 import { sidebarMenu } from "@/component/sidebar-menu";
 import {
   Accordion,
@@ -34,7 +33,7 @@ export function AppSidebar() {
       <SidebarContent className="p-2">
         <SidebarGroup>
           <SidebarGroupLabel className="my-3 flex items-center gap-3 text-lg font-semibold text-sidebar-foreground">
-            bADMINALYSIS
+            BADMINALYSIS
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <Accordion className="space-y-1">
@@ -42,16 +41,20 @@ export function AppSidebar() {
                 const isActive =
                   pathname === item.url ||
                   (item.url !== "/" && pathname.startsWith(`${item.url}/`));
+                const isDisabled = item.active === "stats" || item.active === "setting";
 
                 return (
                   <AccordionItem key={item.title} value={item.title} className="border-b-0">
                     <AccordionTrigger
-                      onClick={() => router.push(item.url)}
-                      className={`cursor-pointer rounded-md px-3 py-2.5 transition-colors hover:bg-blue-700 hover:text-white hover:no-underline ${
+                      disabled={isDisabled}
+                      onClick={() => {
+                        if (!isDisabled) router.push(item.url);
+                      }}
+                      className={`rounded-md px-3 py-2.5 transition-colors hover:no-underline ${
                         isActive
                           ? "bg-blue-700 text-white hover:bg-blue-700 hover:text-white"
                           : "text-primary"
-                      }`}
+                      } ${isDisabled ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-blue-700 hover:text-white"}`}
                     >
                       <div className="flex w-full items-center justify-start gap-2 font-bold">
                         <item.icon className="h-4 w-4 shrink-0" />

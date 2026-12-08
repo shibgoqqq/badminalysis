@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { LabelingNav } from "@/component/LabelingNav";
 import { uid, useLabelingDb } from "@/store/Store";
 import {
@@ -12,6 +13,17 @@ import {
   type Side,
 } from "@/types/Types";
 import { ui } from "@/style/Ui";
+import MainContainer from "@/component/Container";
+import {
+  AlertDialog,
+  AlertDialogBackdrop,
+  AlertDialogClose,
+  AlertDialogDescription,
+  AlertDialogPopup,
+  AlertDialogPortal,
+  AlertDialogTitle,
+  AlertDialogViewport,
+} from "@/components/ui/alert-dialog";
 
 const ROUND_SUGGESTIONS = [
   "Group Stage",
@@ -40,11 +52,24 @@ export default function MatchLabelingPage() {
   const [mpPlayerId, setMpPlayerId] = useState("");
   const [mpSide, setMpSide] = useState<Side>("A");
   const [error, setError] = useState("");
+  const [confirmation, setConfirmation] = useState<{
+    title: string;
+    description: string;
+    actionLabel: string;
+    onConfirm: () => void;
+  } | null>(null);
 
   const playerById = useMemo(() => new Map(db.players.map((p) => [p.id, p])), [db.players]);
   const selectedMatch = db.matches.find((m) => m.id === selectedMatchId);
   const matchPlayers = db.matchPlayers.filter((mp) => mp.match_id === selectedMatchId);
   const maxPerSide = selectedMatch && ["MD", "WD", "XD"].includes(selectedMatch.category) ? 2 : 1;
+  const sidesComplete =
+    !!selectedMatch &&
+    !!maxPerSide &&
+    ["A", "B"].every(
+      (side) =>
+        matchPlayers.filter((mp) => mp.side === side).length === maxPerSide,
+    );
 
   /* ---------- Player ---------- */
   const addPlayer = () => {
@@ -57,13 +82,18 @@ export default function MatchLabelingPage() {
   };
 
   const deletePlayer = (id: string) => {
-    if (!confirm("Delete this player and every shot/match link that uses them?")) return;
-    update((d) => ({
-      ...d,
-      players: d.players.filter((p) => p.id !== id),
-      matchPlayers: d.matchPlayers.filter((mp) => mp.player_id !== id),
-      shots: d.shots.filter((sh) => sh.player_id !== id),
-    }));
+    setConfirmation({
+      title: "Delete player?",
+      description: "This also removes the player from every match and shot record.",
+      actionLabel: "Delete player",
+      onConfirm: () =>
+        update((d) => ({
+          ...d,
+          players: d.players.filter((p) => p.id !== id),
+          matchPlayers: d.matchPlayers.filter((mp) => mp.player_id !== id),
+          shots: d.shots.filter((sh) => sh.player_id !== id),
+        })),
+    });
   };
 
   /* ---------- Match ---------- */
@@ -83,20 +113,26 @@ export default function MatchLabelingPage() {
   };
 
   const deleteMatch = (id: string) => {
-    if (!confirm("Delete this match with all its games, rallies and shots?")) return;
-    update((d) => {
-      const gameIds = new Set(d.games.filter((g) => g.match_id === id).map((g) => g.id));
-      const rallyIds = new Set(d.rallies.filter((r) => gameIds.has(r.game_id)).map((r) => r.id));
-      return {
-        ...d,
-        matches: d.matches.filter((m) => m.id !== id),
-        matchPlayers: d.matchPlayers.filter((mp) => mp.match_id !== id),
-        games: d.games.filter((g) => g.match_id !== id),
-        rallies: d.rallies.filter((r) => !gameIds.has(r.game_id)),
-        shots: d.shots.filter((sh) => !rallyIds.has(sh.rally_id)),
-      };
+    setConfirmation({
+      title: "Delete match?",
+      description: "This removes the match and all of its games, rallies, and shots.",
+      actionLabel: "Delete match",
+      onConfirm: () => {
+        update((d) => {
+          const gameIds = new Set(d.games.filter((g) => g.match_id === id).map((g) => g.id));
+          const rallyIds = new Set(d.rallies.filter((r) => gameIds.has(r.game_id)).map((r) => r.id));
+          return {
+            ...d,
+            matches: d.matches.filter((m) => m.id !== id),
+            matchPlayers: d.matchPlayers.filter((mp) => mp.match_id !== id),
+            games: d.games.filter((g) => g.match_id !== id),
+            rallies: d.rallies.filter((r) => !gameIds.has(r.game_id)),
+            shots: d.shots.filter((sh) => !rallyIds.has(sh.rally_id)),
+          };
+        });
+        if (selectedMatchId === id) setSelectedMatchId("");
+      },
     });
-    if (selectedMatchId === id) setSelectedMatchId("");
   };
 
   /* ---------- Match player ---------- */
@@ -129,9 +165,9 @@ export default function MatchLabelingPage() {
   if (!ready) return <div className={ui.page} />;
 
   return (
-    <div className={ui.page}>
+    <MainContainer>
       <LabelingNav onExport={exportJson} onImport={importJson} />
-      <main className={ui.main}>
+      <div className="mt-5 grid gap-5">
         <div className="grid gap-5 md:grid-cols-2">
           {/* ---------------- PLAYER ---------------- */}
           <section className={ui.panel}>
@@ -347,7 +383,45 @@ export default function MatchLabelingPage() {
             </>
           )}
         </section>
-      </main>
-    </div>
+
+        {sidesComplete && (
+          <div className="flex justify-end">
+            <Link className={ui.btn} href="/labeling/form">
+              Go to labeling
+            </Link>
+          </div>
+        )}
+      </div>
+
+      <AlertDialog
+        open={!!confirmation}
+        onOpenChange={(open) => {
+          if (!open) setConfirmation(null);
+        }}
+      >
+        <AlertDialogPortal>
+          <AlertDialogBackdrop />
+          <AlertDialogViewport>
+            <AlertDialogPopup>
+              <AlertDialogTitle>{confirmation?.title}</AlertDialogTitle>
+              <AlertDialogDescription>{confirmation?.description}</AlertDialogDescription>
+              <div className="mt-5 flex justify-end gap-2">
+                <AlertDialogClose>Cancel</AlertDialogClose>
+                <button
+                  type="button"
+                  className="inline-flex h-9 items-center justify-center rounded-md bg-red-600 px-4 text-sm font-semibold text-white hover:bg-red-700"
+                  onClick={() => {
+                    confirmation?.onConfirm();
+                    setConfirmation(null);
+                  }}
+                >
+                  {confirmation?.actionLabel}
+                </button>
+              </div>
+            </AlertDialogPopup>
+          </AlertDialogViewport>
+        </AlertDialogPortal>
+      </AlertDialog>
+    </MainContainer>
   );
 }
