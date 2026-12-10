@@ -41,7 +41,7 @@ export function AppSidebar() {
                 const isActive =
                   pathname === item.url ||
                   (item.url !== "/" && pathname.startsWith(`${item.url}/`));
-                const isDisabled = item.active === "stats" || item.active === "setting";
+                const isDisabled = item.active === "setting";
 
                 return (
                   <AccordionItem key={item.title} value={item.title} className="border-b-0">

@@ -143,8 +143,8 @@ export default function ShotLabelingPage() {
     update((d) => ({ ...d, rallies: [...d.rallies, r] }));
     setRallyId(r.id);
     setShotType(null);
-    setStrokeSide(null);
-    setZone(null);
+    setStrokeSide("backhand");
+    setZone("front_center");
     setResult("returned");
     // first shot of a rally is a serve
     setShotType("serve");
@@ -204,7 +204,7 @@ export default function ShotLabelingPage() {
       <div className="mt-5 grid gap-5">
         {/* ---------- context picker: match > game > rally ---------- */}
         <section className={ui.panel}>
-          <div className="grid gap-5 md:grid-cols-3">
+          <div className="grid gap-5 items-start md:grid-cols-3">
             <label className={ui.label}>
               <span>Match</span>
               <select

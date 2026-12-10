@@ -37,13 +37,16 @@ export default function DashboardPage() {
             </p>
           </Link>
 
-          <div className="rounded-lg border border-border bg-card p-5 opacity-60">
+          <Link
+            href="/stats"
+            className="rounded-lg border border-border bg-card p-5 transition-colors hover:border-primary/50"
+          >
             <Activity className="h-5 w-5 text-primary" />
             <h2 className="mt-4 font-semibold">Match statistics</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Statistics will be available in a future update.
+              Review match outcomes, shot distributions, and court heatmaps.
             </p>
-          </div>
+          </Link>
         </section>
       </div>
     </MainContainer>
